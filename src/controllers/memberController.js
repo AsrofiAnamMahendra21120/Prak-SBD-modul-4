@@ -1,7 +1,6 @@
 import { MemberModel } from '../models/memberModel.js';
 
 export const MemberController = {
-  // Mendapatkan semua daftar anggota
   async getAllMembers(req, res) {
     try {
       const members = await MemberModel.getAll();
@@ -11,7 +10,19 @@ export const MemberController = {
     }
   },
 
-  // Mendaftarkan anggota baru
+  async getMemberById(req, res) {
+    try {
+      const { id } = req.params;
+      const member = await MemberModel.getById(id);
+      if (!member) {
+        return res.status(404).json({ error: 'Member tidak ditemukan' });
+      }
+      res.json(member);
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  },
+
   async registerMember(req, res) {
     try {
       const newMember = await MemberModel.create(req.body);
@@ -21,6 +32,32 @@ export const MemberController = {
       });
     } catch (err) {
       res.status(400).json({ error: err.message });
+    }
+  },
+
+  async updateMember(req, res) {
+    try {
+      const { id } = req.params;
+      const member = await MemberModel.update(id, req.body);
+      if (!member) {
+        return res.status(404).json({ error: 'Member tidak ditemukan' });
+      }
+      res.json(member);
+    } catch (err) {
+      res.status(400).json({ error: err.message });
+    }
+  },
+
+  async deleteMember(req, res) {
+    try {
+      const { id } = req.params;
+      const member = await MemberModel.delete(id);
+      if (!member) {
+        return res.status(404).json({ error: 'Member tidak ditemukan' });
+      }
+      res.json({ message: 'Member berhasil dihapus', data: member });
+    } catch (err) {
+      res.status(500).json({ error: err.message });
     }
   }
 };

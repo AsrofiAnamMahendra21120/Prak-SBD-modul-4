@@ -41,5 +41,59 @@ export const LoanModel = {
     `;
     const result = await pool.query(query);
     return result.rows;
+  },
+
+  async getById(id) {
+    const query = `
+      SELECT l.*, b.title as book_title, m.full_name as member_name 
+      FROM loans l
+      JOIN books b ON l.book_id = b.id
+      JOIN members m ON l.member_id = m.id
+      WHERE l.id = $1
+    `;
+    const result = await pool.query(query, [id]);
+    return result.rows[0];
+  },
+
+  async returnBook(loan_id) {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+
+      // 1. Ambil data peminjaman untuk mendapatkan book_id
+      const loanQuery = 'SELECT book_id FROM loans WHERE id = $1';
+      const loanResult = await client.query(loanQuery, [loan_id]);
+      if (loanResult.rows.length === 0) {
+        throw new Error('Peminjaman tidak ditemukan.');
+      }
+      const book_id = loanResult.rows[0].book_id;
+
+      // 2. Update status peminjaman menjadi RETURNED dan isi return_date
+      const updateLoanQuery = `
+        UPDATE loans 
+        SET status = 'RETURNED', return_date = NOW()
+        WHERE id = $1 RETURNING *
+      `;
+      const loanUpdateResult = await client.query(updateLoanQuery, [loan_id]);
+
+      // 3. Tambah kembali available_copies
+      await client.query(
+        'UPDATE books SET available_copies = available_copies + 1 WHERE id = $1',
+        [book_id]
+      );
+
+      await client.query('COMMIT');
+      return loanUpdateResult.rows[0];
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+  },
+
+  async delete(id) {
+    const result = await pool.query('DELETE FROM loans WHERE id = $1 RETURNING *', [id]);
+    return result.rows[0];
   }
 };
